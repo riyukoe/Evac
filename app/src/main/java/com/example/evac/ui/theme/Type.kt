@@ -2,19 +2,46 @@ package com.example.evac.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.evac.R
+import com.example.evac.R.font.albert_sans
+import com.example.evac.R.font.barlow_regular
 
 // Set of Material typography styles to start with
+
+val HeadingFontFamily = androidx.compose.ui.text.font.FontFamily(
+    Font(R.font.albert_sans
+        , FontWeight.Normal),
+)
+
+val BodyFontFamily = androidx.compose.ui.text.font.FontFamily(
+    Font(R.font.barlow_regular
+        , FontWeight.Normal),
+)
+
 val Typography = Typography(
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = BodyFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
         letterSpacing = 0.5.sp
-    )
+    ),
+    titleLarge = TextStyle(
+        fontFamily = HeadingFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 35.sp,
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = HeadingFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 25.sp,
+    ),
+
+)
     /* Other default text styles to override
     titleLarge = TextStyle(
         fontFamily = FontFamily.Default,
@@ -31,4 +58,3 @@ val Typography = Typography(
         letterSpacing = 0.5.sp
     )
     */
-)

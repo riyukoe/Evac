@@ -1,5 +1,6 @@
 package com.example.evac
 
+import android.R
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -39,6 +40,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.evac.ui.theme.EvacTheme
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,11 +68,21 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
+                        //Defines route to sign up screen
+                        composable("signup") {
+                            SignUpScreen(
+                                onBackClick = { navController.popBackStack() },
+                                onCreateAccountClick = {
+                                    // later: save user info / go to home screen
+                                }
+                            )
+                        }
+
                         //Defines route to login screen
                         composable("login") {
                             LoginScreen(onBackClick = { navController.popBackStack() },
                                         onLoginClick = {},
-                                        onSignInClick = {})
+                                        onSignInClick = { navController.navigate("signup")})
                         }
                     }
                 }
@@ -90,7 +104,7 @@ fun GetStartedScreen(modifier: Modifier = Modifier, onGetStartedClick: () -> Uni
         // Placeholder for an Illustration/Logo
         // Replace 'R.drawable.ic_launcher_foreground' with official logo
         Icon(
-            painter = painterResource(id = android.R.drawable.ic_menu_directions),
+            painter = painterResource(id = R.drawable.ic_menu_directions),
             contentDescription = "App Logo",
             modifier = Modifier.size(120.dp),
             tint = MaterialTheme.colorScheme.primary
@@ -100,8 +114,8 @@ fun GetStartedScreen(modifier: Modifier = Modifier, onGetStartedClick: () -> Uni
 
         Text(
             text = "Evac Locator",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
 
@@ -157,7 +171,7 @@ fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onL
         verticalArrangement = Arrangement.Center)
     {
 
-        Text(text = "Login Screen", style = MaterialTheme.typography.headlineMedium)
+        Text(text = "Let’s Get You Safe.", style = MaterialTheme.typography.headlineMedium)
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -180,7 +194,10 @@ fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onL
         TextButton(
             onClick = onSignInClick
         ) {
-            Text("Sign Up")
+            Text(
+                text = "Don't have an account yet? Sign Up",
+                textDecoration = TextDecoration.Underline
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -198,11 +215,134 @@ fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onL
     }
 }
 
+@Composable
+fun SignUpScreen(
+    modifier: Modifier = Modifier,
+    onBackClick: () -> Unit = {},
+    onCreateAccountClick: () -> Unit = {}
+) {
+
+    var firstName by remember { mutableStateOf("") }
+    var lastName by remember { mutableStateOf("") }
+    var contactNumber by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var addressline1 by remember { mutableStateOf("") }
+    var addressline2 by remember { mutableStateOf("") }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(start = 24.dp, end = 24.dp, top = 68.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    )
+    {
+
+        Text(
+            text = "Create Your Account",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "This helps us provide faster emergency assistance.",
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        OutlinedTextField(
+            value = firstName,
+            onValueChange = { firstName = it },
+            label = { Text("First Name") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = lastName,
+            onValueChange = { lastName = it },
+            label = { Text("Last Name") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = contactNumber,
+            onValueChange = { contactNumber = it },
+            label = { Text("Contact Number") },
+            placeholder = { Text("+63 9XX XXX XXXX") },
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Phone
+            )
+        )
+
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = { Text("Email Address") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = addressline1,
+            onValueChange = { addressline1 = it },
+            label = { Text("Address Line 1") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = addressline2,
+            onValueChange = { addressline2 = it },
+            label = { Text("Address Line 2") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Button(
+            onClick = onCreateAccountClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Text("Create Account")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        TextButton(onClick = onBackClick) {
+            Text("Back to Login")
+        }
+    }
+}
+
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun LoginScreenPreview() {
     EvacTheme {
         LoginScreen()
+    }
+}
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun SignUpScreenPreview() {
+    EvacTheme {
+        SignUpScreen()
     }
 }
 
