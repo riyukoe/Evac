@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,7 +59,6 @@ class MainActivity : ComponentActivity() {
                         composable("getStarted") {
                             GetStartedScreen(
                                 onGetStartedClick = {
-                                    // 3. Navigate to the login screen
                                     navController.navigate("login")
                                 }
                             )
@@ -67,7 +67,8 @@ class MainActivity : ComponentActivity() {
                         //Defines route to login screen
                         composable("login") {
                             LoginScreen(onBackClick = { navController.popBackStack() },
-                                        onLoginClick = {})
+                                        onLoginClick = {},
+                                        onSignInClick = {})
                         }
                     }
                 }
@@ -143,7 +144,7 @@ fun GetStartedPreview() {
 }
 
 @Composable
-fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onLoginClick: () -> Unit = {}) {
+fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onLoginClick: () -> Unit = {},  onSignInClick : () -> Unit = {}) {
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -176,10 +177,16 @@ fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onL
             label = { Text("Password") }
         )
 
+        TextButton(
+            onClick = onSignInClick
+        ) {
+            Text("Sign Up")
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(onClick = onLoginClick, Modifier.width(150.dp)) {
-            Text("Login")
+            Text("Sign In")
         }
 
         Spacer(modifier = Modifier.height(16.dp))
