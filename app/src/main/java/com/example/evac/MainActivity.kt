@@ -19,6 +19,9 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,8 +29,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +78,10 @@ class MainActivity : ComponentActivity() {
                             SignUpScreen(
                                 onBackClick = { navController.popBackStack() },
                                 onCreateAccountClick = {
+                                    user ->
+                                    val dbHelper = DatabaseHelper(this@MainActivity)
+                                    dbHelper.addUser(user) // You'll need to define this function in DatabaseHelper
+                                    navController.navigate("login")
                                     // later: save user info / go to home screen
                                 }
                             )
@@ -81,7 +90,9 @@ class MainActivity : ComponentActivity() {
                         //Defines route to login screen
                         composable("login") {
                             LoginScreen(onBackClick = { navController.popBackStack() },
-                                        onLoginClick = {},
+                                        onLoginClick = {
+                                        // later: save user info / go to home screen
+                                        },
                                         onSignInClick = { navController.navigate("signup")})
                         }
                     }
@@ -91,6 +102,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+data class UserAccount(
+    val firstName: String,
+    val lastName: String,
+    val contactNumber: String,
+    val email: String,
+    val addressLine1: String,
+    val addressLine2: String
+)
 
 @Composable
 fun GetStartedScreen(modifier: Modifier = Modifier, onGetStartedClick: () -> Unit) {
@@ -219,7 +238,7 @@ fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onL
 fun SignUpScreen(
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit = {},
-    onCreateAccountClick: () -> Unit = {}
+    onCreateAccountClick: (context: UserAccount) -> Unit = {}
 ) {
 
     var firstName by remember { mutableStateOf("") }
@@ -314,7 +333,10 @@ fun SignUpScreen(
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
-            onClick = onCreateAccountClick,
+            onClick = {
+                val newUser = UserAccount(firstName, lastName, contactNumber, email, addressline1, addressline2)
+                onCreateAccountClick(newUser) // Pass the "tuple" object here
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
