@@ -3,6 +3,8 @@ package com.example.evac
 import android.R
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.evac.ui.theme.EvacTheme
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.text.input.KeyboardType
 
 class MainActivity : ComponentActivity() {
@@ -57,6 +60,14 @@ class MainActivity : ComponentActivity() {
             EvacTheme {
 
                 val navController = rememberNavController()
+
+                // State to track if dialog should be shown
+                var showErrorDialog by remember { mutableStateOf(false) }
+
+                // Show the dialog if state is true
+                if (showErrorDialog) {
+                    alertDialog(onDismiss = { showErrorDialog = false })
+                }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
 
@@ -91,7 +102,18 @@ class MainActivity : ComponentActivity() {
                         composable("login") {
                             LoginScreen(onBackClick = { navController.popBackStack() },
                                         onLoginClick = {
-                                        // later: save user info / go to home screen
+                                            email, password ->
+                                            val dbHelper = DatabaseHelper(this@MainActivity)
+
+                                            if(dbHelper.checkUser(email, password) != null)
+                                            {
+                                                navController.navigate("getStarted")
+                                            }
+                                            else
+                                            {
+                                                showErrorDialog = true
+                                            }
+                                            // later: save user info / go to home screen
                                         },
                                         onSignInClick = { navController.navigate("signup")})
                         }
@@ -107,6 +129,7 @@ data class UserAccount(
     val lastName: String,
     val contactNumber: String,
     val email: String,
+    val password: String,
     val addressLine1: String,
     val addressLine2: String
 )
@@ -119,7 +142,7 @@ fun GetStartedScreen(modifier: Modifier = Modifier, onGetStartedClick: () -> Uni
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
-    ) {
+    )    {
         // Placeholder for an Illustration/Logo
         // Replace 'R.drawable.ic_launcher_foreground' with official logo
         Icon(
@@ -177,7 +200,7 @@ fun GetStartedPreview() {
 }
 
 @Composable
-fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onLoginClick: () -> Unit = {},  onSignInClick : () -> Unit = {}) {
+fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onLoginClick: (email:String , password: String ) -> Unit, onSignInClick : () -> Unit = {}) {
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -221,7 +244,7 @@ fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onL
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Button(onClick = onLoginClick, Modifier.width(150.dp)) {
+        Button(onClick = { onLoginClick(email, password) }, Modifier.width(150.dp)) {
             Text("Sign In")
         }
 
@@ -245,13 +268,14 @@ fun SignUpScreen(
     var lastName by remember { mutableStateOf("") }
     var contactNumber by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var addressline1 by remember { mutableStateOf("") }
     var addressline2 by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(start = 24.dp, end = 24.dp, top = 68.dp, bottom = 24.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 50.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     )
     {
@@ -262,7 +286,7 @@ fun SignUpScreen(
             fontWeight = FontWeight.Bold
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(5.dp))
 
         Text(
             text = "This helps us provide faster emergency assistance.",
@@ -271,7 +295,7 @@ fun SignUpScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         OutlinedTextField(
             value = firstName,
@@ -302,13 +326,21 @@ fun SignUpScreen(
             )
         )
 
-
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
             label = { Text("Email Address") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("Password") },
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -334,7 +366,7 @@ fun SignUpScreen(
 
         Button(
             onClick = {
-                val newUser = UserAccount(firstName, lastName, contactNumber, email, addressline1, addressline2)
+                val newUser = UserAccount(firstName, lastName, contactNumber, email, password,addressline1, addressline2)
                 onCreateAccountClick(newUser) // Pass the "tuple" object here
             },
             modifier = Modifier
@@ -357,7 +389,12 @@ fun SignUpScreen(
 @Composable
 fun LoginScreenPreview() {
     EvacTheme {
-        LoginScreen()
+        LoginScreen(
+            modifier = TODO(),
+            onBackClick = TODO(),
+            onLoginClick = TODO(),
+            onSignInClick = TODO()
+        )
     }
 }
 @Preview(showBackground = true, showSystemUi = true)
@@ -366,6 +403,19 @@ fun SignUpScreenPreview() {
     EvacTheme {
         SignUpScreen()
     }
+}
+
+@Composable
+fun alertDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,title = { Text(text = "Login Failed") },
+        text = { Text(text = "The email or password you entered is incorrect. Please try again.") },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("OK")
+            }
+        }
+    )
 }
 
 
