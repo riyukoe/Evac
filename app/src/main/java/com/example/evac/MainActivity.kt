@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.text.input.KeyboardType
+import navigation.MainScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,7 +108,10 @@ class MainActivity : ComponentActivity() {
 
                                             if(dbHelper.checkUser(email, password) != null)
                                             {
-                                                navController.navigate("getStarted")
+                                                navController.navigate("main") {
+                                                    popUpTo("login") { inclusive = true }
+                                                }
+
                                             }
                                             else
                                             {
@@ -117,6 +121,12 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onSignInClick = { navController.navigate("signup")})
                         }
+
+                        //Defines route to main screen
+                        composable("main") {
+                            MainScreen()
+                        }
+
                     }
                 }
             }
@@ -390,13 +400,13 @@ fun SignUpScreen(
 fun LoginScreenPreview() {
     EvacTheme {
         LoginScreen(
-            modifier = TODO(),
-            onBackClick = TODO(),
-            onLoginClick = TODO(),
-            onSignInClick = TODO()
+            onBackClick = {},
+            onLoginClick = { _, _ -> },
+            onSignInClick = {}
         )
     }
 }
+
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun SignUpScreenPreview() {
