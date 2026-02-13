@@ -92,9 +92,8 @@ class MainActivity : ComponentActivity() {
                                 onCreateAccountClick = {
                                     user ->
                                     val dbHelper = DatabaseHelper(this@MainActivity)
-                                    dbHelper.addUser(user) // You'll need to define this function in DatabaseHelper
+                                    dbHelper.addUser(user)
                                     navController.navigate("login")
-                                    // later: save user info / go to home screen
                                 }
                             )
                         }
@@ -122,7 +121,7 @@ class MainActivity : ComponentActivity() {
                                         onSignInClick = { navController.navigate("signup")})
                         }
 
-                        //Defines route to main screen
+                        // Defines route to main screen
                         composable("main") {
                             MainScreen()
                         }
