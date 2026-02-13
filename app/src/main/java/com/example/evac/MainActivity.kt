@@ -49,9 +49,15 @@ import androidx.navigation.compose.rememberNavController
 import com.example.evac.ui.theme.EvacTheme
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.input.KeyboardType
 import navigation.MainScreen
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,12 +126,10 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onSignInClick = { navController.navigate("signup")})
                         }
-
                         // Defines route to main screen
                         composable("main") {
                             MainScreen()
                         }
-
                     }
                 }
             }
@@ -138,9 +142,7 @@ data class UserAccount(
     val lastName: String,
     val contactNumber: String,
     val email: String,
-    val password: String,
-    val addressLine1: String,
-    val addressLine2: String
+    val password: String
 )
 
 @Composable
@@ -235,11 +237,26 @@ fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onL
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        var passwordVisible by rememberSaveable { mutableStateOf(false) }
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
             placeholder  = { Text("Password")},
-            label = { Text("Password") }
+            label = { Text("Password") },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password
+            ),
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                val image = if (passwordVisible)
+                    Icons.Filled.Visibility
+                else Icons.Filled.VisibilityOff
+                val description = if (passwordVisible) "Hide password" else "Show password"
+
+                IconButton(onClick = {passwordVisible = !passwordVisible}){
+                    Icon(imageVector  = image, description)
+                }
+            }
         )
 
         TextButton(
@@ -278,14 +295,13 @@ fun SignUpScreen(
     var contactNumber by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var addressline1 by remember { mutableStateOf("") }
-    var addressline2 by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(start = 24.dp, end = 24.dp, top = 50.dp, bottom = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     )
     {
 
@@ -299,6 +315,7 @@ fun SignUpScreen(
 
         Text(
             text = "This helps us provide faster emergency assistance.",
+            modifier = Modifier.padding(bottom = 35.dp),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -346,36 +363,33 @@ fun SignUpScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        var passwordVisible by rememberSaveable { mutableStateOf(false) }
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
             label = { Text("Password") },
-            modifier = Modifier.fillMaxWidth()
-        )
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password
+            ),
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                val image = if (passwordVisible)
+                    Icons.Filled.Visibility
+                else Icons.Filled.VisibilityOff
+                val description = if (passwordVisible) "Hide password" else "Show password"
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedTextField(
-            value = addressline1,
-            onValueChange = { addressline1 = it },
-            label = { Text("Address Line 1") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        OutlinedTextField(
-            value = addressline2,
-            onValueChange = { addressline2 = it },
-            label = { Text("Address Line 2") },
-            modifier = Modifier.fillMaxWidth()
+                IconButton(onClick = {passwordVisible = !passwordVisible}){
+                    Icon(imageVector  = image, description)
+                }
+            }
         )
 
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
             onClick = {
-                val newUser = UserAccount(firstName, lastName, contactNumber, email, password,addressline1, addressline2)
+                val newUser = UserAccount(firstName, lastName, contactNumber, email, password)
                 onCreateAccountClick(newUser) // Pass the "tuple" object here
             },
             modifier = Modifier

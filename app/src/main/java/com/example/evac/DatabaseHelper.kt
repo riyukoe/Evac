@@ -6,10 +6,10 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 
-class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, "LoginDetails.db", null, 2) {
+class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, "LoginDetails.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase){
-        val createTable = "CREATE TABLE LoginDetails (id INTEGER PRIMARY KEY AUTOINCREMENT, firstName TEXT, lastName TEXT, contactNumber TEXT, email TEXT, password TEXT, addressLine1 TEXT, addressLine2 TEXT)"
+        val createTable = "CREATE TABLE LoginDetails (id INTEGER PRIMARY KEY AUTOINCREMENT, firstName TEXT, lastName TEXT, contactNumber TEXT, email TEXT, password TEXT)"
         db.execSQL(createTable)
     }
 
@@ -26,8 +26,6 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, "LoginDetails
             put("contactNumber", acctDetails.contactNumber)
             put("email", acctDetails.email)
             put("password", acctDetails.password)
-            put("addressLine1", acctDetails.addressLine1)
-            put("addressLine2", acctDetails.addressLine2)
         }
         db.insert("LoginDetails", null, values)
         db.close()
@@ -45,9 +43,7 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, "LoginDetails
                 lastName = cursor.getString(cursor.getColumnIndexOrThrow("lastName")),
                 contactNumber = cursor.getString(cursor.getColumnIndexOrThrow("contactNumber")),
                 email = cursor.getString(cursor.getColumnIndexOrThrow("email")),
-                password = cursor.getString(cursor.getColumnIndexOrThrow("password")),
-                addressLine1 = cursor.getString(cursor.getColumnIndexOrThrow("addressLine1")),
-                addressLine2 = cursor.getString(cursor.getColumnIndexOrThrow("addressLine2"))
+                password = cursor.getString(cursor.getColumnIndexOrThrow("password"))
             )
         }
         cursor?.close()
