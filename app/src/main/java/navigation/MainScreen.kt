@@ -1,14 +1,19 @@
 package navigation
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.compose.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun MainScreen() {
@@ -51,7 +56,7 @@ fun MainScreen() {
             startDestination = BottomNavItem.Map.route,
             modifier = Modifier.padding(padding)
         ) {
-            composable(BottomNavItem.Map.route) { PlaceholderScreen("Map goes here") }
+            composable(BottomNavItem.Map.route) { PlaceholderScreen("Map goes here")  }
             composable(BottomNavItem.Emergency.route) { PlaceholderScreen("Emergency button goes here") }
             composable(BottomNavItem.News.route) { PlaceholderScreen("News screen goes here") }
             composable(BottomNavItem.Account.route) { PlaceholderScreen("Account details go here") }
@@ -60,12 +65,27 @@ fun MainScreen() {
 }
 
 @Composable
-fun PlaceholderScreen(text: String) {
+fun GMaps(modifier: Modifier = Modifier) {
+    val gmaps = MapsActivity()
+
+    Column(
+        modifier = modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ){
+
+        gmaps.onCreate(null)
+
+    }
+}
+
+@Composable
+fun PlaceholderScreen(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Text(text)
+        GMaps()
     }
 }
 
@@ -92,7 +112,14 @@ fun MainScreenPreview() {
                 }
             }
         }
-    ) { _ ->
-        PlaceholderScreen("Preview: Main Screen")
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        )
+        {
+            PlaceholderScreen("Preview: Main Screen")
+        }
     }
 }
