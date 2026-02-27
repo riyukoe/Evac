@@ -1,3 +1,13 @@
+/* [ ABOUT ]
+
+- Maps RSS XML Structure into Kotlin data classes
+- SimpleXmlConverterFactory from RetrofitInstance will parse XML into these classes
+- Example:  <rss> -> RssFeed
+            <channel> -> Channel
+            <item> -> RssItem
+
+*/
+
 package data
 
 import org.simpleframework.xml.*
