@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.unit.dp
 import screens.MapScreen
+import screens.NewsScreen
 
 @Composable
 fun MainScreen() {
@@ -59,7 +60,7 @@ fun MainScreen() {
         ) {
             composable(BottomNavItem.Map.route) { MapScreen()  }
             composable(BottomNavItem.Emergency.route) { PlaceholderScreen("Emergency button goes here") }
-            composable(BottomNavItem.News.route) { PlaceholderScreen("News screen goes here") }
+            composable(BottomNavItem.News.route) { NewsScreen() }
             composable(BottomNavItem.Account.route) { PlaceholderScreen("Account details go here") }
         }
     }
