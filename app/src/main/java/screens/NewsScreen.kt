@@ -83,6 +83,10 @@ fun NewsScreen() {
         topBar = {
             TopAppBar(
                 title = { Text("News Feed") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                ),
                 actions = {
                     IconButton(
                         onClick = { fetchNews() },
@@ -118,7 +122,8 @@ fun NewsScreen() {
             Text(
                 text = "Latest Disaster Updates",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 22.sp
+                    fontSize = 22.sp,
+                    color = MaterialTheme.colorScheme.primary
                 )
             )
 
@@ -185,7 +190,8 @@ fun AnnouncementsSection() {
 
         Text(
             text = "Announcements",
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -193,6 +199,9 @@ fun AnnouncementsSection() {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {

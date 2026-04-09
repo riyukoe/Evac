@@ -51,6 +51,8 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.compose.foundation.layout)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.scenecore)
     val nav_version = "2.9.6"
 
     implementation(libs.androidx.core.ktx)

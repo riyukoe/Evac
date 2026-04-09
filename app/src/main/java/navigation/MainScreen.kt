@@ -14,8 +14,11 @@ import androidx.navigation.compose.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.unit.dp
+import screens.AccountScreen
+import screens.EditProfileScreen
 import screens.MapScreen
 import screens.NewsScreen
+import screens.UserAccount
 
 @Composable
 fun MainScreen() {
@@ -61,7 +64,20 @@ fun MainScreen() {
             composable(BottomNavItem.Map.route) { MapScreen()  }
             composable(BottomNavItem.Emergency.route) { PlaceholderScreen("Emergency button goes here") }
             composable(BottomNavItem.News.route) { NewsScreen() }
-            composable(BottomNavItem.Account.route) { PlaceholderScreen("Account details go here") }
+            composable(BottomNavItem.Account.route) { AccountScreen(navController) }
+
+            composable("edit_profile") {
+                EditProfileScreen(
+                    user = UserAccount(
+                        firstName = "Juan",
+                        lastName = "Dela Cruz",
+                        contactNumber = "09123456789",
+                        email = "juan@email.com",
+                        password = "123456"
+                    ),
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
         }
     }
 }
