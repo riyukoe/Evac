@@ -51,6 +51,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import navigation.MainScreen
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import screens.AccountScreen
+import screens.EditProfileScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.evac.SupabaseClientProvider.supabase
 import io.github.jan.supabase.auth.Auth
@@ -171,6 +173,10 @@ class MainActivity : ComponentActivity() {
                         // Defines route to main screen
                         composable("main") {
                             MainScreen()
+                        }
+
+                        composable("account") {
+                            AccountScreen(navController)
                         }
                     }
                 }
