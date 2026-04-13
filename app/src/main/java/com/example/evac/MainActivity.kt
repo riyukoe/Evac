@@ -100,9 +100,25 @@ class MainActivity : ComponentActivity() {
                         //Checks first if a user is logged in
                         composable("Splash") {
                             LaunchedEffect(Unit) {
-                                val session = supabase.auth.currentSessionOrNull()
 
-                                if (session != null) {
+                                val deadlineMs = System.currentTimeMillis() + 3500L // up to 3.5s
+                                var SessVal : Boolean = false
+
+                                while (System.currentTimeMillis() < deadlineMs) {
+                                    val session = supabase.auth.currentSessionOrNull()
+
+                                    if (session != null) {
+                                        SessVal = true
+                                    }
+                                    else {
+                                        SessVal = false
+                                    }
+
+
+                                }
+                                Log.d("Session", "session is $SessVal")
+
+                                if (SessVal == true) {
                                     Log.d("Session", "session is true")
                                     navController.navigate("main") {
                                         popUpTo("splash") {
