@@ -20,6 +20,8 @@ class Sb_VM : ViewModel() {
         pass: String,
         onResult: (Result<Unit>) -> Unit
         ) {
+        // Signs up user to auth api in supabase
+        // creates unique id which is referenced in profiles table where user data is stored
             viewModelScope.launch {
             try {
 
@@ -31,7 +33,7 @@ class Sb_VM : ViewModel() {
                 val authUserId = run {
 
                     var id: String? = null
-                    val deadlineMs = System.currentTimeMillis() + 5000L // up to 5s
+                    val deadlineMs = System.currentTimeMillis() + 3000L // up to 5s
 
                 while (System.currentTimeMillis() < deadlineMs && id == null) {
                     id = supabase.auth.currentUserOrNull()?.id

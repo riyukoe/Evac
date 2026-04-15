@@ -35,7 +35,7 @@ fun MainScreen() {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
                 val currentRoute by navController.currentBackStackEntryAsState()
                 val route = currentRoute?.destination?.route
 

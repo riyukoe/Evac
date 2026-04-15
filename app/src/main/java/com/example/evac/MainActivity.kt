@@ -3,62 +3,63 @@ package com.example.evac
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import com.example.evac.ui.theme.EvacTheme
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import navigation.MainScreen
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import screens.AccountScreen
-import screens.EditProfileScreen
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.example.evac.SupabaseClientProvider.supabase
+import com.example.evac.ui.theme.EvacTheme
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import navigation.MainScreen
+import screens.AccountScreen
 
 
 object SupabaseClientProvider {
@@ -81,125 +82,139 @@ class MainActivity : ComponentActivity() {
         setContent {
 
             EvacTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background){
 
-                val navController = rememberNavController()
+                    val navController = rememberNavController()
 
-                // State to track if dialog should be shown
-                var showErrorDialog by remember { mutableStateOf(false) }
+                    // State to track if dialog should be shown
+                    var showErrorDialog by remember { mutableStateOf(false) }
 
-                // Show the dialog if state is true
-                if (showErrorDialog) {
-                    alertDialog(onDismiss = { showErrorDialog = false })
-                }
+                    // Show the dialog if state is true
+                    if (showErrorDialog) {
+                        alertDialog(onDismiss = { showErrorDialog = false })
+                    }
 
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    NavHost(navController = navController,
-                            startDestination = "Splash",
-                            modifier = Modifier.padding(innerPadding)) {
+                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                        NavHost(navController = navController,
+                                startDestination = "Splash",
+                                modifier = Modifier.padding(innerPadding)) {
 
-                        //Checks first if a user is logged in
-                        composable("Splash") {
-                            LaunchedEffect(Unit) {
+                            //Checks first if a user is logged in
+                            composable("Splash") {
+                                LaunchedEffect(Unit) {
 
-                                val deadlineMs = System.currentTimeMillis() + 3500L // up to 3.5s
-                                var SessVal : Boolean = false
+                                    // Checks if a session was made by the user before
+                                    // Timer is to give supabase time to retrieve data from cold start
+                                    val deadlineMs = System.currentTimeMillis() + 3500L // up to 3.5s
+                                    var sessVal : Boolean = false
 
-                                while (System.currentTimeMillis() < deadlineMs) {
-                                    val session = supabase.auth.currentSessionOrNull()
+                                    // Loops for 3.5 seconds
+                                    while (System.currentTimeMillis() < deadlineMs) {
 
-                                    if (session != null) {
-                                        SessVal = true
-                                    }
-                                    else {
-                                        SessVal = false
-                                    }
+                                        val session = supabase.auth.currentSessionOrNull()
 
-
-                                }
-                                Log.d("Session", "session is $SessVal")
-
-                                if (SessVal == true) {
-                                    Log.d("Session", "session is true")
-                                    navController.navigate("main") {
-                                        popUpTo("splash") {
-                                            inclusive = true
+                                        if (session != null) {
+                                            sessVal = true
+                                            break
+                                        }
+                                        else {
+                                            sessVal = false
                                         }
                                     }
-                                }
-                                else
-                                {
-                                    Log.d("Session", "session is false")
-                                    navController.navigate("getStarted") {
-                                        popUpTo("splash") {
-                                            inclusive = true
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                                    if (sessVal) {
+                                        navController.navigate("main") {
+                                            // Gets rid of composable from backstack
+                                            popUpTo("splash") {
+                                                inclusive = true
+                                            } } }
+                                    else
+                                    {
+                                        navController.navigate("getStarted") {
+                                            // Gets rid of composable from backstack
+                                            popUpTo("splash") {
+                                                inclusive = true
+                                            } } } } }
 
-                        //Defines route to Get started screen
-                        composable("getStarted") {
-                            GetStartedScreen(
-                                onGetStartedClick = {
-                                    navController.navigate("login")
-                                }
-                            )
-                        }
-
-                        //Defines route to sign up screen
-                        composable("signup") {
-                            val viewModel: Sb_VM = androidx.lifecycle.viewmodel.compose.viewModel()
-                            SignUpScreen(
-                                onBackClick = { navController.popBackStack() },
-                                onCreateAccountClick = {
-                                    user, email, password ->
-                                    viewModel.createAccount(user = user,
-                                                            email,
-                                                            password) {
-                                        result ->
-                                        result.fold(onSuccess = {navController.navigate("login")
-                                            },
-                                            onFailure = { e ->// show error UI / log it instead of navigating
-                                                Log.e("Signup", "Insert failed", e)
-                                            })
-                                    }
-                                }
-                            )
-                        }
-
-                        //Defines route to login screen
-                        composable("login") {
-                            val viewModel: Sb_VM = androidx.lifecycle.viewmodel.compose.viewModel()
-                            LoginScreen(onBackClick = { navController.popBackStack() },
-                                        onLoginClick = { //{TODO Change to Supabase login}
-                                            email, password ->
-                                            viewModel.checkUser(email,
-                                                                password){
-                                                result ->
-                                                result.fold(onSuccess = {
-                                                    navController.navigate("main"
-                                                    )},
-                                                    onFailure = { e ->// show error UI / log it instead of navigating
-                                                        Log.e("Signup", "Insert failed", e)})
+                            //Defines route to Get started screen
+                            composable("getStarted") {
+                                GetStartedScreen(
+                                    onGetStartedClick = {
+                                        navController.navigate("login") {
+                                            // Gets rid of composable from backstack
+                                            popUpTo("getStarted") {
+                                                inclusive = true
                                             }
-                                        },
-                                        onSignInClick = { navController.navigate("signup")})
-                        }
-                        // Defines route to main screen
-                        composable("main") {
-                            MainScreen()
-                        }
+                                        }
+                                    }
+                                )
+                            }
 
-                        composable("account") {
-                            AccountScreen(navController)
+                            //Defines route to sign up screen
+                            composable("signup") {
+                                val viewModel: Sb_VM = androidx.lifecycle.viewmodel.compose.viewModel()
+                                SignUpScreen(
+                                    onBackClick = { navController.popBackStack() },
+                                    onCreateAccountClick = {
+                                        user, email, password ->
+                                        viewModel.createAccount(user = user,
+                                                                email,
+                                                                password) {
+                                            result ->
+                                            result.fold(onSuccess = {
+                                                navController.navigate("login"){
+                                                    // Gets rid of composable from backstack
+                                                    popUpTo("getStarted") {
+                                                    inclusive = true
+                                                        }
+                                                    }
+                                                },
+                                                onFailure = { e ->// show error UI / log it instead of navigating
+                                                    Log.e("Signup", "Insert failed", e)
+                                                })
+                                        }
+                                    }
+                                )
+                            }
+
+                            //Defines route to login screen
+                            composable("login") {
+                                val viewModel: Sb_VM = androidx.lifecycle.viewmodel.compose.viewModel()
+                                LoginScreen(onBackClick = { navController.popBackStack() },
+                                            onLoginClick = {
+                                                email, password ->
+                                                viewModel.checkUser(email,
+                                                                    password){
+                                                    result ->
+                                                    result.fold(onSuccess = {
+                                                        navController.navigate("main"
+                                                        ){
+                                                            // Gets rid of composable from backstack
+                                                            popUpTo("login") {
+                                                                inclusive = true
+                                                            }
+                                                        }},
+                                                        onFailure = { e ->// show error UI / log it instead of navigating
+                                                            Log.e("Signup", "Insert failed", e)})
+                                                }
+                                            },
+                                            onSignInClick = { navController.navigate("signup")})
+                            }
+                            // Defines route to main screen
+                            composable("main") {
+                                MainScreen()
+                            }
+
+                            composable("account") {
+                                AccountScreen(navController)
+                            }
                         }
                     }
                 }
             }
         }
     }
-}
 
 @Composable
 fun GetStartedScreen(modifier: Modifier = Modifier, onGetStartedClick: () -> Unit) {
@@ -210,25 +225,18 @@ fun GetStartedScreen(modifier: Modifier = Modifier, onGetStartedClick: () -> Uni
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     )    {
-        // Placeholder for an Illustration/Logo
-        // Replace 'R.drawable.ic_launcher_foreground' with official logo
-        Icon(
-            painter = painterResource(id = android.R.drawable.ic_menu_directions),
-            contentDescription = "App Logo",
-            modifier = Modifier.size(120.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
+        // Calls front page Icon
+        val image = painterResource(id = R.drawable.front_icon)
 
-        Spacer(modifier = Modifier.height(48.dp))
+        // Spacer to push the content down from the top
+        Spacer(modifier = Modifier.weight(0.70f))
 
-        Text(
-            text = "Evac Locator",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
+        Image(painter = image, contentDescription = "App Logo",
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.7f),
+            alignment = Alignment.Center,
+            contentScale = ContentScale.Crop)
 
         Text(
             text = "Your safety is our priority. Get real-time evacuation routes and emergency updates tailored to your location.",
@@ -258,13 +266,17 @@ fun GetStartedScreen(modifier: Modifier = Modifier, onGetStartedClick: () -> Uni
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true)
+@Preview(showBackground = true)
 @Composable
 fun GetStartedPreview() {
     EvacTheme {
-        GetStartedScreen(onGetStartedClick = {})
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background){GetStartedScreen(onGetStartedClick = {})}
     }
 }
+
+
 
 @Composable
 fun LoginScreen(modifier: Modifier = Modifier, onBackClick: () -> Unit = {}, onLoginClick: (email:String , password: String ) -> Unit, onSignInClick : () -> Unit = {}) {
@@ -496,6 +508,7 @@ fun alertDialog(onDismiss: () -> Unit) {
             }
         }
     )
+}
 }
 
 

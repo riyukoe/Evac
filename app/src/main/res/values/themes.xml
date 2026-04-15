@@ -2,4 +2,6 @@
 <resources>
 
     <style name="Theme.Evac" parent="android:Theme.Material.Light.NoActionBar" />
+<!--    <item name="android.windowBackground" type = "@color/my_app_background" </>-->
+
 </resources>
