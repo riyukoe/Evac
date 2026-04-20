@@ -1,5 +1,6 @@
 package screens
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -18,11 +19,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import androidx.xr.scenecore.Material
+import com.example.evac.Sb_VM
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountScreen(navController : NavController) {
+fun AccountScreen(
+    navController: NavController,
+    onLogoutSuccess: () -> Unit
+) {
+
+    val viewModel: Sb_VM = viewModel()
 
     Scaffold(
         topBar = {
@@ -109,7 +118,25 @@ fun AccountScreen(navController : NavController) {
                     icon = Icons.Default.Person,
                     title = "Personal Information",
                     onClick = {
-                        navController.navigate("edit_profile")
+                        viewModel.getCurrentUserData { result ->
+                            result.onSuccess { user ->
+                                val json = Json.encodeToString(user)
+
+                                navController.currentBackStackEntry
+                                    ?.savedStateHandle
+                                    ?.set("user_json", json)
+
+                                navController.navigate("edit_profile")
+                            }
+
+                            result.onFailure { e ->
+                                Toast.makeText(
+                                    navController.context,
+                                    "Failed to load profile: ${e::class.java.simpleName} - ${e.message ?: "no message"} - ${e}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     }
                 )
 
@@ -125,7 +152,21 @@ fun AccountScreen(navController : NavController) {
 
                 AccountItemCard(
                     icon = Icons.AutoMirrored.Filled.Logout,
-                    title = "Log out"
+                    title = "Log out",
+                    onClick = {
+                        viewModel.logout { result ->
+                            result.onSuccess {
+                                onLogoutSuccess()
+                            }
+                            result.onFailure { e ->
+                                Toast.makeText(
+                                    navController.context,
+                                    "Logout failed: ${e.message ?: "Unknown error"}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
                 )
             }
 

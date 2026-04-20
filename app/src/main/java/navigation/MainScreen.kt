@@ -14,14 +14,16 @@ import androidx.navigation.compose.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.unit.dp
+import com.example.evac.UserAccount
 import screens.AccountScreen
 import screens.EditProfileScreen
 import screens.MapScreen
 import screens.NewsScreen
-import screens.UserAccount
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 
 @Composable
-fun MainScreen() {
+fun MainScreen(onLogoutSuccess: () -> Unit) {
     // To track which screen is displayed
     val navController = rememberNavController()
 
@@ -64,19 +66,25 @@ fun MainScreen() {
             composable(BottomNavItem.Map.route) { MapScreen()  }
             composable(BottomNavItem.Emergency.route) { PlaceholderScreen("Emergency button goes here") }
             composable(BottomNavItem.News.route) { NewsScreen() }
-            composable(BottomNavItem.Account.route) { AccountScreen(navController) }
+            composable(BottomNavItem.Account.route) {
+                AccountScreen(navController, onLogoutSuccess = onLogoutSuccess)
+            }
 
             composable("edit_profile") {
-                EditProfileScreen(
-                    user = UserAccount(
-                        firstName = "Juan",
-                        lastName = "Dela Cruz",
-                        contactNumber = "09123456789",
-                        email = "juan@email.com",
-                        password = "123456"
-                    ),
-                    onBackClick = { navController.popBackStack() }
-                )
+                val backStackEntry = navController.previousBackStackEntry
+                val userJson = backStackEntry
+                    ?.savedStateHandle
+                    ?.get<String>("user_json")
+
+                if (userJson != null) {
+                    val user = Json.decodeFromString<UserAccount>(userJson)
+                    EditProfileScreen(
+                        user = user,
+                        onBackClick = { navController.popBackStack() }
+                    )
+                } else {
+                    Text("Loading profile...")
+                }
             }
         }
     }

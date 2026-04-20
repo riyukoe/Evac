@@ -203,11 +203,13 @@ class MainActivity : ComponentActivity() {
                             }
                             // Defines route to main screen
                             composable("main") {
-                                MainScreen()
-                            }
-
-                            composable("account") {
-                                AccountScreen(navController)
+                                MainScreen(
+                                    onLogoutSuccess = {
+                                        navController.navigate("getStarted") {
+                                            popUpTo("main") { inclusive = true }
+                                        }
+                                    }
+                                )
                             }
                         }
                     }

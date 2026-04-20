@@ -1,6 +1,5 @@
 package com.example.evac
 
-import android.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.jan.supabase.SupabaseClient
@@ -71,6 +70,90 @@ class Sb_VM : ViewModel() {
                     this.email = email.trim()
                     this.password = password
                 }
+                onResult(Result.success(Unit))
+            } catch (e: Exception) {
+                onResult(Result.failure(e))
+            }
+        }
+    }
+
+    fun getCurrentUserData(onResult: (Result<UserAccount>) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val user = supabase.auth.currentUserOrNull()
+                    ?: throw Exception("User not logged in")
+
+                val profile = supabase
+                    .from("profiles")
+                    .select {
+                        filter { eq("id", user.id) }
+                    }
+                    .decodeSingle<UserAccount>()
+
+                val email = user.email ?: ""
+
+                onResult(Result.success(profile.copy(email = email)))
+            } catch (e: Exception) {
+                onResult(Result.failure(e))
+            }
+        }
+    }
+
+    fun updateUserData(
+        user: UserAccount,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val userId = supabase.auth.currentUserOrNull()?.id
+                    ?: throw Exception("User not logged in")
+
+                supabase
+                    .from("profiles")
+                    .update(
+                        mapOf(
+                            "firstname" to user.firstName,
+                            "lastname" to user.lastName,
+                            "phnum" to user.contactNumber
+                        )
+                    ) {
+                        filter {
+                            eq("id", userId)
+                        }
+                    }
+
+                onResult(Result.success(Unit))
+
+            } catch (e: Exception) {
+                onResult(Result.failure(e))
+            }
+        }
+    }
+
+    fun updateAuthData(
+        email: String,
+        password: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                supabase.auth.updateUser {
+                    if (email.isNotBlank()) this.email = email
+                    if (password.isNotBlank()) this.password = password
+                }
+
+                onResult(Result.success(Unit))
+
+            } catch (e: Exception) {
+                onResult(Result.failure(e))
+            }
+        }
+    }
+
+    fun logout(onResult: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            try {
+                supabase.auth.signOut()
                 onResult(Result.success(Unit))
             } catch (e: Exception) {
                 onResult(Result.failure(e))

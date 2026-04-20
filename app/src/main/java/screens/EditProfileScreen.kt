@@ -19,22 +19,19 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.evac.Sb_VM
+import com.example.evac.UserAccount
+import androidx.lifecycle.viewmodel.compose.viewModel
 
-data class UserAccount(
-    val firstName: String,
-    val lastName: String,
-    val contactNumber: String,
-    val email: String,
-    val password: String
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditProfileScreen(
     user: UserAccount,
-    onBackClick: () -> Unit = {},
-    onSaveClick: (UserAccount) -> Unit = {}
+    onBackClick: () -> Unit = {}
 ) {
+
+    val viewModel: Sb_VM = viewModel()
 
     val context = LocalContext.current
 
@@ -42,7 +39,7 @@ fun EditProfileScreen(
     var lastName by remember { mutableStateOf(user.lastName) }
     var contactNumber by remember { mutableStateOf(user.contactNumber) }
     var email by remember { mutableStateOf(user.email) }
-    var password by remember { mutableStateOf(user.password) }
+    var password by remember { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -144,20 +141,29 @@ fun EditProfileScreen(
             Button(
                 onClick = {
                     val updatedUser = UserAccount(
-                        firstName,
-                        lastName,
-                        contactNumber,
-                        email,
-                        password
+                        firstName = firstName,
+                        lastName = lastName,
+                        contactNumber = contactNumber
                     )
 
-                    onSaveClick(updatedUser)
+                    viewModel.updateUserData(updatedUser) { profileResult ->
+                        profileResult.onSuccess {
 
-                    Toast.makeText(
-                        context,
-                        "Changes saved!",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                            viewModel.updateAuthData(email, password) { authResult ->
+                                authResult.onSuccess {
+                                    Toast.makeText(context, "Changes saved!", Toast.LENGTH_SHORT).show()
+                                }
+
+                                authResult.onFailure { e ->
+                                    Toast.makeText(context, "Auth update failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+
+                        profileResult.onFailure {
+                            Toast.makeText(context, "Failed to save changes", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -168,18 +174,4 @@ fun EditProfileScreen(
             }
         }
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun EditProfileScreenPreview() {
-    EditProfileScreen(
-        user = UserAccount(
-            firstName = "Juan",
-            lastName = "Dela Cruz",
-            contactNumber = "09123456789",
-            email = "juan@email.com",
-            password = "123456"
-        )
-    )
 }
