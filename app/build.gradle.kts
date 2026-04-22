@@ -89,4 +89,5 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.github.jan-tennert.supabase:auth-kt")
     implementation("io.ktor:ktor-client-android:3.4.2")
+    implementation("com.google.android.gms:play-services-location:21.0.1")
 }

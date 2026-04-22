@@ -91,27 +91,12 @@ fun MainScreen(onLogoutSuccess: () -> Unit) {
 }
 
 @Composable
-fun GMaps(modifier: Modifier = Modifier) {
-    val gmaps = MapsActivity()
-
-    Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ){
-
-        gmaps.onCreate(null)
-
-    }
-}
-
-@Composable
 fun PlaceholderScreen(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        GMaps()
+
     }
 }
 
