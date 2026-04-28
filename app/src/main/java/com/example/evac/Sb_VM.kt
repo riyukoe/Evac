@@ -1,13 +1,23 @@
 package com.example.evac
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.evac.UserAccount
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.launch
 import com.example.evac.SupabaseClientProvider.supabase
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.postgrest.query.PostgrestQueryBuilder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -186,6 +196,33 @@ class Sb_VM : ViewModel() {
             }
         }
     }
+
+    private val _centers = MutableStateFlow<List<EvacuationCenter>>(emptyList())
+    // Variable to be accessed by other files
+    val centers = _centers.asStateFlow()
+
+    fun loadNearestCenters (lat: Double, lng: Double)
+    {
+        viewModelScope.launch {
+            try
+            {
+                val result = supabase.postgrest.rpc(
+                    function = "get_nearest_evacuation_center",
+                    parameters = buildJsonObject {
+                        put("p_lat", lat)
+                        put("p_lng", lng)
+                    }
+                )
+                val decoded = result.decodeList<EvacuationCenter>()
+                _centers.value = decoded
+            }
+            catch (e: Exception) {
+                Log.e("Centers", "Failed to load centers", e)
+                _centers.value = emptyList()
+            }
+        }
+    }
+
     fun upsertEmergencyContact(
         contactPhone: String,
         contactName: String?,

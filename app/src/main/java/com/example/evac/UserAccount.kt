@@ -10,3 +10,13 @@ data class UserAccount(
     @SerialName("phnum") val contactNumber: String,
     val email: String = ""
 )
+
+@Serializable
+data class EvacuationCenter( // Data class when extracting details of Evacuation centers
+    val id: Int,
+    val name: String,
+    val address: String,
+    val lat: Double,
+    val lng: Double,
+    val distance_meters: Double
+)

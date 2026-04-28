@@ -1,6 +1,13 @@
 package screens
 
 import android.util.Log
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -10,18 +17,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import com.google.maps.android.compose.MapProperties
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.example.evac.EvacuationCenter
 import algorithms.Node
 import algorithms.AStar
+import algorithms.Graph
 import algorithms.Heuristic
 import algorithms.GraphBuilder
+import algorithms.YKSP
+import com.example.evac.Sb_VM
 
 // Location access permission imports
 import android.Manifest
@@ -29,64 +48,195 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.tasks.CancellationTokenSource
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapScreen() {
+fun MapScreen(vm: Sb_VM) {
 
     val context = LocalContext.current
 
+    // PERMISSIONS
     // Track permission state
     var hasLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION
+                context,Manifest.permission.ACCESS_FINE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
         )
     }
+
     // Permission Launcher
     val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        hasLocationPermission = isGranted
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted -> hasLocationPermission = isGranted }
+
+    LaunchedEffect(Unit) {
+        if (!hasLocationPermission) {
+            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
     }
 
+    // USER LOCATION
     //Remembers user's location
     var userLocation by remember { mutableStateOf<LatLng?>(null) }
     val fusedLocationClient = remember {
         LocationServices.getFusedLocationProviderClient(context)
     }
 
-    // To remember camera position / default map view
-    val cameraPositionState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(
-            LatLng(14.6090, 120.9900),
-            13f)
-    }
-
-    // Calls GraphBuilder to build graph from JSON and remembers
-    val graph = remember {
-        val g = GraphBuilder.buildFromAssets(context, "quezon_city_map.json")
-        g
-    }
-
-    // Get user location once permission is granted
     LaunchedEffect(hasLocationPermission) {
         if (hasLocationPermission) {
             fusedLocationClient.getCurrentLocation(
                 Priority.PRIORITY_HIGH_ACCURACY,
                 CancellationTokenSource().token
             ).addOnSuccessListener { location ->
-                location?.let {
-                    userLocation = LatLng(it.latitude, it.longitude)
-                }
+                location?.let { userLocation = LatLng(it.latitude, it.longitude) }
             }
+        }
+    }
+
+    val userLat = userLocation?.latitude
+    val userLng = userLocation?.longitude
+
+    // COMPASS
+    // userBearing using device rotation sensor to show which way user is facing on map
+    var userBearing by remember { mutableFloatStateOf(0f) }
+    val sensorManager = remember {
+        context.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
+
+    DisposableEffect(Unit) {
+        val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val rotationMatrix = FloatArray(9)
+                SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                val orientation = FloatArray(3)
+                SensorManager.getOrientation(rotationMatrix, orientation)
+                userBearing = Math.toDegrees(orientation[0].toDouble()).toFloat()
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { sensorManager.unregisterListener(listener) } // cleanup on exit
+    }
+
+    // CAMERA
+    // To remember camera position / default map view
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(
+            LatLng(14.6090, 120.9900), 13f) }
+
+    // Move camera once user location is found
+    LaunchedEffect(userLocation) {
+        userLocation?.let {
+            cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(it, 15f))
+            vm.loadNearestCenters(it.latitude, it.longitude)
+        }
+    }
+
+    // Calls GraphBuilder to build graph from JSON and remembers
+//    val graph = remember {
+//        val g = GraphBuilder.buildFromAssets(context, "quezon_city_map.json")
+//        g
+//    }
+    // GRAPH
+    // Calls GraphBuilder to build graph from JSON and remembers
+    var graph by remember { mutableStateOf<Graph?>(null) }
+    // Called in background thread to prevent UI freeze
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            graph = GraphBuilder.buildFromAssets(context, "quezon_city_map.json")
+        }
+    }
+
+    // VIEWMODEL
+    // Collect centers from ViewModel
+    val centers by vm.centers.collectAsState()
+
+    // UI
+    // Bottom Sheet State
+    val scaffoldState = rememberBottomSheetScaffoldState()
+    val coroutineScope = rememberCoroutineScope()
+
+    // Tracks which center the user selected
+    var selectedCenter by remember { mutableStateOf<EvacuationCenter?>(null) }
+
+    // Tracks which route the user selected out of the three given by YKSP
+    var selectedRoute by remember { mutableStateOf<List<Node>>(emptyList()) }
+
+    // Tracks which sheet is showing "centers" or "routes"
+    var sheetContent by remember { mutableStateOf("centers") }
+
+    // Show loading screen while graph builds
+    if (graph == null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    //  ROUTE
+    // Creates route based on user location, destination, and graph
+    val route = remember(graph, userLocation) {
+
+        val currentGraph = graph
+
+        if (userLat == null || userLng == null || currentGraph == null) return@remember emptyList()
+
+        val startNode = listOf(50.0, 75.0, 100.0, 150.0, 200.0)
+            .firstNotNullOfOrNull { radius ->
+                currentGraph.nodes.values
+                    .filter { Heuristic.haversine(it, Node(0L, userLat, userLng)) < radius }
+                    .minByOrNull { Heuristic.haversine(it, Node(0L, userLat, userLng)) }
+            }
+
+        val endNode = currentGraph.nodes.values.minByOrNull {
+            Heuristic.haversine(it, Node(0L, 14.637823153484838, 121.03742050571512))
+        }
+
+        if (startNode != null && endNode != null) {
+            AStar().findPath(currentGraph, startNode, endNode)
+        } else {
+            emptyList()
+        }
+    }
+
+    val kRoutes = remember(graph, userLocation, selectedCenter) {
+
+        val currentGraph = graph
+        val center = selectedCenter
+
+        if (userLat == null || userLng == null || currentGraph == null || center == null)
+            return@remember emptyList()
+
+        val startNode = listOf(50.0, 75.0, 100.0, 150.0, 200.0)
+            .firstNotNullOfOrNull { radius ->
+                currentGraph.nodes.values
+                    .filter { Heuristic.haversine(it, Node(0L, userLat, userLng)) < radius }
+                    .minByOrNull { Heuristic.haversine(it, Node(0L, userLat, userLng)) }
+            }
+
+        val endNode = currentGraph.nodes.values.minByOrNull {
+            Heuristic.haversine(it, Node(0L, center.lat, center.lng))
+        }
+
+        if (startNode != null && endNode != null) {
+            YKSP().findKShortestPaths(currentGraph, startNode, endNode, k = 3)
+        } else {
+            emptyList()
+        }
+    }
+
+    // Call loadNearestCenters when user location is available
+    LaunchedEffect(userLocation) {
+        if (userLat != null && userLng != null) {
+            vm.loadNearestCenters(userLat, userLng) //  passes user coords to ViewModel
         }
     }
 
@@ -105,150 +255,261 @@ fun MapScreen() {
         }
     }
 
-    // Bottom Sheet State
-    val scaffoldState = rememberBottomSheetScaffoldState()
-    val coroutineScope = rememberCoroutineScope()
-
     BottomSheetScaffold(
         scaffoldState = scaffoldState,
-        sheetPeekHeight = 50.dp, // Height when collapsed
-
-        // BOTTOM SHEET CONTENT GOES HERE
+        sheetPeekHeight = 50.dp,
         sheetContent = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
+                when (sheetContent) {
 
-                Text(
-                    text = "All map content goes here :3",
-                    style = MaterialTheme.typography.headlineMedium
-                )
+                    // CENTERS LIST
+                    "centers" -> {
+                        Text(
+                            text = "Nearby Evacuation Centers",
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text("Where would you like to go?", style = MaterialTheme.typography.bodySmall)
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Button(
-                    onClick = {
-                        coroutineScope.launch {
-                            scaffoldState.bottomSheetState.expand()
+                        if (centers.isEmpty()) {
+                            Text(
+                                text = "Looking for nearby centers...",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        } else {
+                            centers.take(3).forEach { center ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    onClick = {
+                                        selectedCenter = center
+                                        selectedRoute = emptyList() // reset route
+                                        sheetContent = "routes"
+                                        coroutineScope.launch {
+                                            scaffoldState.bottomSheetState.expand()
+                                        }
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = center.name,
+                                                style = MaterialTheme.typography.bodyLarge
+                                            )
+                                            Text(
+                                                text = center.address,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = null
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Sample Button")
-                }
+                    }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Button(
-                    onClick = {
-                        coroutineScope.launch {
-                            scaffoldState.bottomSheetState.partialExpand()
+                    // ROUTES LIST
+                    "routes" -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = {
+                                sheetContent = "centers"
+                                selectedCenter = null
+                                selectedRoute = emptyList()
+                            }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
+                            Text(
+                                text = selectedCenter?.name ?: "Routes",
+                                style = MaterialTheme.typography.headlineSmall
+                            )
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Sample Button 2")
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val routeColors = listOf("Shortest", "2nd Shortest", "3rd Shortest")
+                        val routeColorValues = listOf(
+                            androidx.compose.ui.graphics.Color.DarkGray,
+                            androidx.compose.ui.graphics.Color.Blue,
+                            androidx.compose.ui.graphics.Color.Green
+                        )
+
+                        if (kRoutes.isEmpty()) {
+                            Text(
+                                text = "Calculating routes...",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        } else {
+                            kRoutes.take(3).forEachIndexed { index, route ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    onClick = {
+                                        selectedRoute = route
+                                        coroutineScope.launch {
+                                            scaffoldState.bottomSheetState.partialExpand()
+                                        }
+                                    },
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (selectedRoute == route)
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        else
+                                            MaterialTheme.colorScheme.surface
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            // Color indicator
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(12.dp)
+                                                    .background(
+                                                        routeColorValues[index],
+                                                        shape = androidx.compose.foundation.shape.CircleShape
+                                                    )
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Column {
+                                                Text(
+                                                    text = routeColors[index],
+                                                    style = MaterialTheme.typography.bodyLarge
+                                                )
+                                                Text(
+                                                    text = routeDistanceKm(route),
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                            }
+                                        }
+                                        if (selectedRoute == route) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = "Selected",
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     ) {
-
-        val route = remember(graph, userLocation) {
-
-            val userLat = userLocation?.latitude
-            val userLng = userLocation?.longitude
-
-            Log.d("ROUTE_DEBUG", "User location: $userLat, $userLng") // check user location
-
-            if (userLat == null || userLng == null) return@remember emptyList()
-
-            val startNode = listOf(50.0, 75.0, 100.0, 150.0, 200.0)
-                .firstNotNullOfOrNull { radius ->
-                    graph.nodes.values.filter { node ->
-                // Only consider nodes within ~100 meters
-                Heuristic.haversine(node, Node(0L, userLat, userLng)) < radius
-            }.minByOrNull {
-                Heuristic.haversine(it, Node(0L, userLat, userLng))
-            }}
-
-            val endNode = graph.nodes.values.minByOrNull {
-                Heuristic.haversine(it, Node(0L, 14.637823153484838, 121.03742050571512))
-            }
-
-            Log.d("ROUTE_DEBUG", "Start node: $startNode") // check start node
-            Log.d("ROUTE_DEBUG", "End node: $endNode")     // check end node
-
-            if (startNode != null && endNode != null) {
-                val result = AStar().findPath(graph, startNode, endNode)
-                Log.d("ROUTE_DEBUG", "Route size: ${result.size}") // check if path found
-                result
-            } else {
-                Log.d("ROUTE_DEBUG", "Start or end node is null")
-                emptyList()
-            }
-        }
-
         Box(modifier = Modifier.fillMaxSize()) {
-        // Google Map
             GoogleMap(
-                modifier = Modifier.fillMaxSize().padding(bottom = 50.dp) ,
+                modifier = Modifier.fillMaxSize().padding(bottom = 50.dp),
                 cameraPositionState = cameraPositionState,
                 properties = MapProperties(minZoomPreference = 13f)
             ) {
-
-                // User location marker
+                // User marker
                 userLocation?.let {
                     Marker(
                         state = MarkerState(position = it),
-                        title = "You are here"
+                        title = "You are here",
+                        flat = true,
+                        rotation = userBearing
                     )
                 }
 
-                //Outputs temporary route
-                if (route.isNotEmpty()) {
-
+                // Evacuation center markers
+                centers.take(3).forEach { center ->
                     Marker(
-                        state = MarkerState(position = LatLng(route.last().lat, route.last().lng)),
-                        title = "Destination"
+                        state = MarkerState(position = LatLng(center.lat, center.lng)),
+                        title = center.name,
+                        icon = BitmapDescriptorFactory.defaultMarker(
+                            if (center == selectedCenter) BitmapDescriptorFactory.HUE_RED
+                            else BitmapDescriptorFactory.HUE_GREEN // selected center turns red
+                        )
                     )
+                }
 
+                // Draw all 3 routes faintly when no route selected
+                if (selectedRoute.isEmpty()) {
+                    kRoutes.forEachIndexed { index, route ->
+                        val colors = listOf(
+                            androidx.compose.ui.graphics.Color.DarkGray,
+                            androidx.compose.ui.graphics.Color.Blue,
+                            androidx.compose.ui.graphics.Color.Green
+                        )
+                        if (route.isNotEmpty()) {
+                            Polyline(
+                                points = route.map { LatLng(it.lat, it.lng) },
+                                color = colors[index].copy(alpha = 0.4f), // faint
+                                width = 12f
+                            )
+                        }
+                    }
+                }
+
+                // Draw selected route boldly
+                if (selectedRoute.isNotEmpty()) {
                     Polyline(
-                        points = route.map { LatLng(it.lat, it.lng) },
+                        points = selectedRoute.map { LatLng(it.lat, it.lng) },
                         color = androidx.compose.ui.graphics.Color.DarkGray,
                         width = 20f
                     )
+                    // Destination marker on selected center
+                    selectedCenter?.let {
+                        Marker(
+                            state = MarkerState(position = LatLng(it.lat, it.lng)),
+                            title = it.name
+                        )
+                    }
                 }
             }
 
-            // Recenter button overlaid on the map
+            // Recenter button
             FloatingActionButton(
                 onClick = {
                     userLocation?.let {
                         coroutineScope.launch {
-                            cameraPositionState.animate(
-                                CameraUpdateFactory.newLatLngZoom(it, 17f)
-                            )
+                            cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(it, 17f))
                         }
                     }
                 },
                 modifier = Modifier
-                    .align(Alignment.BottomEnd) // bottom right corner
-                    .padding(bottom = 150.dp, end = 14.dp) // bottom to adjust height; end to adjust to the right
-                    .size(40.dp), // sits above bottom sheet
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 150.dp, end = 14.dp)
+                    .size(40.dp),
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
                 Icon(
                     imageVector = Icons.Default.MyLocation,
                     contentDescription = "Go to my location",
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
     }
+}
+
+fun routeDistanceKm(route: List<Node>): String {
+    var total = 0.0
+    for (i in 0 until route.size - 1) {
+        total += Heuristic.haversine(route[i], route[i + 1])
+    }
+    return "%.2f km".format(total / 1000)
 }

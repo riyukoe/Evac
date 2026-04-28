@@ -67,7 +67,10 @@ fun MainScreen(onLogoutSuccess: () -> Unit) {
             startDestination = BottomNavItem.Map.route,
             modifier = Modifier.padding(padding)
         ) {
-            composable(BottomNavItem.Map.route) { MapScreen()  }
+            composable(BottomNavItem.Map.route) {
+                val vm: Sb_VM = viewModel()
+                MapScreen(vm = vm)
+            }
             composable(BottomNavItem.Emergency.route) {
                 val vm: Sb_VM = viewModel()
                 SOSButtonScreen(vm = vm)
