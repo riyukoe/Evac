@@ -21,6 +21,10 @@ import screens.MapScreen
 import screens.NewsScreen
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import screens.AddEmergencyContactScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.evac.Sb_VM
+import screens.SOSButtonScreen
 
 @Composable
 fun MainScreen(onLogoutSuccess: () -> Unit) {
@@ -64,7 +68,10 @@ fun MainScreen(onLogoutSuccess: () -> Unit) {
             modifier = Modifier.padding(padding)
         ) {
             composable(BottomNavItem.Map.route) { MapScreen()  }
-            composable(BottomNavItem.Emergency.route) { PlaceholderScreen("Emergency button goes here") }
+            composable(BottomNavItem.Emergency.route) {
+                val vm: Sb_VM = viewModel()
+                SOSButtonScreen(vm = vm)
+            }
             composable(BottomNavItem.News.route) { NewsScreen() }
             composable(BottomNavItem.Account.route) {
                 AccountScreen(navController, onLogoutSuccess = onLogoutSuccess)
@@ -85,6 +92,12 @@ fun MainScreen(onLogoutSuccess: () -> Unit) {
                 } else {
                     Text("Loading profile...")
                 }
+            }
+
+            composable("add_emergency_contact") {
+                AddEmergencyContactScreen(
+                    onBackClick = { navController.popBackStack() }
+                )
             }
         }
     }

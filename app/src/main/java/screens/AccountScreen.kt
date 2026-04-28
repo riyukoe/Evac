@@ -141,13 +141,14 @@ fun AccountScreen(
                 )
 
                 AccountItemCard(
-                    icon = Icons.Default.Info,
-                    title = "About Evac"
+                    icon = Icons.Default.Person,
+                    title = "Manage Emergency Contact",
+                    onClick = { navController.navigate("add_emergency_contact") }
                 )
 
                 AccountItemCard(
                     icon = Icons.Default.Settings,
-                    title = "Settings"
+                    title = "About EvacQ"
                 )
 
                 AccountItemCard(

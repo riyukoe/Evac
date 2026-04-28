@@ -170,8 +170,9 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     }
                                                 },
-                                                onFailure = { e ->// show error UI / log it instead of navigating
-                                                    Log.e("Signup", "Insert failed", e)
+                                                onFailure = { e ->
+                                                    Log.e("Signup", "Create account failed", e)
+                                                    showErrorDialog = true
                                                 })
                                         }
                                     }
