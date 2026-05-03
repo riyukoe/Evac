@@ -51,8 +51,6 @@ fun SOSButtonScreen(vm: Sb_VM) {
         context.startActivity(intent)
     }
 
-    val appName = "Evac SOS"
-
     fun getSenderName(onResult: (String) -> Unit) {
         vm.getCurrentUserData { res ->
             val user = res.getOrNull()
@@ -68,19 +66,11 @@ fun SOSButtonScreen(vm: Sb_VM) {
         }
     }
 
-    fun mapsLink(lat: Double?, lon: Double?): String? {
-        if (lat == null || lon == null) return null
-        // GMAPS LINK
-        return "https://www.google.com/maps?q=$lat,$lon"
-    }
-
     fun buildSmsBody(
         senderName: String,
         lat: Double?,
         lon: Double?
     ): String {
-        val link = mapsLink(lat, lon)
-
         return buildString {
             append("Evac SOS emergency alert (automated)\n")
             append("From: $senderName\n\n")
@@ -88,7 +78,6 @@ fun SOSButtonScreen(vm: Sb_VM) {
 
             if (lat != null && lon != null) {
                 append("Location: $lat, $lon\n")
-                append("Map: $link\n")
             } else {
                 append("Location: unavailable\n")
             }

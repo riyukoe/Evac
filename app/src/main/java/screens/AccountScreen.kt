@@ -12,6 +12,11 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.evac.Sb_VM
+import com.example.evac.UserAccount
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -32,6 +38,23 @@ fun AccountScreen(
 ) {
 
     val viewModel: Sb_VM = viewModel()
+
+    // User Info
+    var user by remember { mutableStateOf<UserAccount?>(null) }
+    var loadingUser by remember { mutableStateOf(true) }
+
+    // ✅ Load logged-in user's personal information
+    LaunchedEffect(Unit) {
+        viewModel.getCurrentUserData { result ->
+            result.onSuccess { loadedUser ->
+                user = loadedUser
+                loadingUser = false
+            }
+            result.onFailure {
+                loadingUser = false
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -73,18 +96,23 @@ fun AccountScreen(
 
                     Column {
                         Text(
-                            text = "Hi, Juan",
+                            text = if (loadingUser) {
+                                "Hi,"
+                            } else {
+                                val first = user?.firstName?.trim().orEmpty()
+                                if (first.isNotEmpty()) "Hi, $first" else "Hi,"
+                            },
                             style = MaterialTheme.typography.titleMedium
                         )
 
                         Text(
-                            text = "09123456789",
+                            text = if (loadingUser) "Loading…" else (user?.contactNumber ?: "—"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Text(
-                            text = "juan@email.com",
+                            text = if (loadingUser) "Loading…" else (user?.email ?: "—"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
