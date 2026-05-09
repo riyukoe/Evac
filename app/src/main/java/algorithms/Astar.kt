@@ -15,7 +15,8 @@ class AStar {
     fun findPath(
         graph: Graph,
         start: Node,
-        end: Node
+        end: Node,
+        avoidNodes: Set<Long> = emptySet()
     ): List<Node> {
 
         // Open set — nodes to be evaluated
@@ -54,6 +55,7 @@ class AStar {
             graph.getNeighbors(current.node).forEach { edge ->
                 val neighbor = edge.to
 
+                if (neighbor.id in avoidNodes) return@forEach
                 if (neighbor.id in closedSet) return@forEach
 
                 val tentativeGCost = (gCosts[current.node.id] ?: Double.MAX_VALUE) + edge.weight
@@ -71,7 +73,6 @@ class AStar {
                 }
             }
         }
-
         // No path found
         return emptyList()
     }

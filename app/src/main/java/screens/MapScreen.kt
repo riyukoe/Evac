@@ -1,6 +1,8 @@
 package screens
 
 import android.util.Log
+import com.example.evac.ui.theme.danger
+import com.example.evac.ui.theme.bgdanger
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -14,33 +16,42 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import com.google.maps.android.compose.MapProperties
-import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.example.evac.EvacuationCenter
+import kotlinx.coroutines.delay
+
+
+// Imports from different files
 import algorithms.Node
 import algorithms.AStar
 import algorithms.Graph
 import algorithms.Heuristic
 import algorithms.GraphBuilder
+import algorithms.HazardDecisionModel
+import algorithms.HazardReport
 import algorithms.YKSP
 import com.example.evac.Sb_VM
+import com.example.evac.EvacuationCenter
 
 // Location access permission imports
 import android.Manifest
@@ -48,6 +59,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+
 
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.location.LocationServices
@@ -60,6 +72,7 @@ import com.google.android.gms.tasks.CancellationTokenSource
 @Composable
 fun MapScreen(vm: Sb_VM) {
 
+    // STATES
     val context = LocalContext.current
 
     // PERMISSIONS
@@ -134,17 +147,20 @@ fun MapScreen(vm: Sb_VM) {
 
     // Move camera once user location is found
     LaunchedEffect(userLocation) {
-        userLocation?.let {
-            cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(it, 15f))
-            vm.loadNearestCenters(it.latitude, it.longitude)
+        userLocation?.let { location ->
+            repeat(5) { attempt ->
+                try {
+                    cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(location, 15f))
+                    vm.loadNearestCenters(location.latitude, location.longitude)
+                    return@repeat
+                } catch (e: Exception) {
+                    Log.e("MapScreen", "Error moving camera to user location", e)
+                    delay(500)
+                }
+            }
         }
     }
 
-    // Calls GraphBuilder to build graph from JSON and remembers
-//    val graph = remember {
-//        val g = GraphBuilder.buildFromAssets(context, "quezon_city_map.json")
-//        g
-//    }
     // GRAPH
     // Calls GraphBuilder to build graph from JSON and remembers
     var graph by remember { mutableStateOf<Graph?>(null) }
@@ -173,6 +189,26 @@ fun MapScreen(vm: Sb_VM) {
     // Tracks which sheet is showing "centers" or "routes"
     var sheetContent by remember { mutableStateOf("centers") }
 
+    // Tracks if hazard sheet is showing
+    var showHazardSheet by remember { mutableStateOf(false) }
+
+    // Hazard decision model
+    val hazardModel = remember { HazardDecisionModel(thresholdP = 15.0) } // Threshold value
+    var totalPenalty by remember { mutableStateOf(0.0) }
+    var showRerouteDialog by remember { mutableStateOf(false) }
+    var avoidNodes by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
+    // Track nearest route node to user for hazard reporting
+    val nearestRouteNode = remember(userLocation, selectedRoute) {
+        val userLat = userLocation?.latitude ?: return@remember null
+        val userLng = userLocation?.longitude ?: return@remember null
+        selectedRoute.minByOrNull {
+            Heuristic.haversine(it, Node(0L, userLat, userLng))
+        }
+    }
+
+
+
     // Show loading screen while graph builds
     if (graph == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -183,7 +219,7 @@ fun MapScreen(vm: Sb_VM) {
 
     //  ROUTE
     // Creates route based on user location, destination, and graph
-    val route = remember(graph, userLocation) {
+    val route = remember(graph, userLocation, avoidNodes) {
 
         val currentGraph = graph
 
@@ -201,7 +237,7 @@ fun MapScreen(vm: Sb_VM) {
         }
 
         if (startNode != null && endNode != null) {
-            AStar().findPath(currentGraph, startNode, endNode)
+            AStar().findPath(currentGraph, startNode, endNode, avoidNodes)
         } else {
             emptyList()
         }
@@ -343,7 +379,7 @@ fun MapScreen(vm: Sb_VM) {
 
                         val routeColors = listOf("Shortest", "2nd Shortest", "3rd Shortest")
                         val routeColorValues = listOf(
-                            androidx.compose.ui.graphics.Color.DarkGray,
+                            androidx.compose.ui.graphics.Color.Red,
                             androidx.compose.ui.graphics.Color.Blue,
                             androidx.compose.ui.graphics.Color.Green
                         )
@@ -449,7 +485,7 @@ fun MapScreen(vm: Sb_VM) {
                 if (selectedRoute.isEmpty()) {
                     kRoutes.forEachIndexed { index, route ->
                         val colors = listOf(
-                            androidx.compose.ui.graphics.Color.DarkGray,
+                            androidx.compose.ui.graphics.Color.Red,
                             androidx.compose.ui.graphics.Color.Blue,
                             androidx.compose.ui.graphics.Color.Green
                         )
@@ -479,6 +515,44 @@ fun MapScreen(vm: Sb_VM) {
                     }
                 }
             }
+            // Progress bar for Hazard level
+            if (totalPenalty > 0 && selectedRoute.isNotEmpty()) {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (hazardModel.penaltyProgress() > 0.7f)
+                            MaterialTheme.colorScheme.errorContainer
+                        else
+                            MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Hazard Level",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        LinearProgressIndicator(
+                            progress = { hazardModel.penaltyProgress() },
+                            modifier = Modifier
+                                .width(150.dp)
+                                .padding(vertical = 4.dp),
+                            color = if (hazardModel.penaltyProgress() > 0.7f)
+                                MaterialTheme.colorScheme.error
+                            else
+                                MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "${totalPenalty.toInt()} / ${hazardModel.threshold.toInt()}",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
 
             // Recenter button
             FloatingActionButton(
@@ -490,8 +564,8 @@ fun MapScreen(vm: Sb_VM) {
                     }
                 },
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 150.dp, end = 14.dp)
+                    .align(Alignment.BottomStart)
+                    .padding(bottom = 100.dp, start = 14.dp)
                     .size(40.dp),
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
@@ -500,6 +574,76 @@ fun MapScreen(vm: Sb_VM) {
                     contentDescription = "Go to my location",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
+                )
+            }
+
+            // Hazard button
+            if(selectedRoute.isNotEmpty()){
+                FloatingActionButton(
+                    onClick = { showHazardSheet = true},
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 150.dp, end = 14.dp)
+                        .size(50.dp),
+                    containerColor = bgdanger
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ReportProblem,
+                        contentDescription = "Report Hazard",
+                        tint = danger,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            }
+
+            if (showHazardSheet) {
+                HazardReportSheet(
+                    onDismiss = { showHazardSheet = false },
+                    onHazardSelected = { hazard ->
+                        val report = HazardReport(
+                            hazardLabel = hazard.label,
+                            weightMultiplier = hazard.weightMultiplier,
+                            nodeId = nearestRouteNode?.id ?: 0L
+                        )
+
+                        val needsReroute = hazardModel.addHazard(report)
+                        totalPenalty = hazardModel.totalPenalty
+
+                        if (needsReroute) {
+                            showRerouteDialog = true
+                        }
+                    }
+                )
+            }
+
+            if (showRerouteDialog) {
+                AlertDialog(
+                    onDismissRequest = { showRerouteDialog = false },
+                    title = { Text("Rerouting Required") },
+                    text = {
+                        Text(
+                            "Too many hazards detected on your current route. " +
+                                    "A safer route will be calculated."
+                        )
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            // Apply hazardous nodes and trigger reroute
+                            avoidNodes = hazardModel.getHazardousNodes()
+                            hazardModel.reset()
+                            totalPenalty = 0.0
+                            showRerouteDialog = false
+                        }) {
+                            Text("Find Safer Route")
+                        }
+                    },
+                    dismissButton = {
+                        OutlinedButton(onClick = {
+                            showRerouteDialog = false
+                        }) {
+                            Text("Stay on Route")
+                        }
+                    }
                 )
             }
         }
