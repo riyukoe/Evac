@@ -167,7 +167,7 @@ fun MapScreen(vm: Sb_VM) {
     // Called in background thread to prevent UI freeze
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            graph = GraphBuilder.buildFromAssets(context, "quezon_city_map.json")
+            graph = GraphBuilder.buildFromAssets(context, "quezon_city_map_05_11_26.json")
         }
     }
 

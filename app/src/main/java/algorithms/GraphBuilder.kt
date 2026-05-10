@@ -7,14 +7,42 @@ object GraphBuilder {
 
     // Highway type weights — lower = more preferred
     private val highwayWeights = mapOf(
-        "motorway"      to 1.0,
-        "trunk"         to 1.2,
-        "primary"       to 1.4,
-        "secondary"     to 1.6,
-        "tertiary"      to 1.8,
-        "residential"   to 2.0,
-        "service"       to 2.5,
-        "unclassified"  to 2.2
+        // Vehicle roads
+        "motorway"          to 5.0, // dangerous for walking
+        "motorway_link"     to 5.0,
+        "trunk"             to 4.0,
+        "trunk_link"        to 4.0,
+        "primary"           to 2.0,
+        "primary_link"      to 2.0,
+        "secondary"         to 1.8,
+        "secondary_link"    to 1.8,
+        "tertiary"          to 1.6,
+        "tertiary_link"     to 1.6,
+        "residential"       to 1.4,
+        "living_street"     to 1.2, // very slow street, safe for walking
+        "service"           to 1.5,
+        "unclassified"      to 1.6,
+        "busway"            to 3.0,
+        "track"             to 2.0,
+
+        // Pedestrian friendly — most preferred for walking
+        "footway"           to 1.0, // best for walking
+        "pedestrian"        to 1.0,
+        "path"              to 1.1,
+        "cycleway"          to 1.2,
+        "steps"             to 1.3,
+        "corridor"          to 1.0,
+    )
+
+    // Roads to completely exclude from graph
+    private val excludedHighways = setOf(
+        "construction",
+        "proposed",
+        "raceway",
+        "elevator",
+        "bus_stop",
+        "platform",
+        "rest_area"
     )
 
     fun buildFromAssets(context: Context, fileName: String): Graph {
@@ -34,8 +62,8 @@ object GraphBuilder {
             if (element.getString("type") == "node") {
                 val node = Node(
                     id  = element.getLong("id"),
-                    lat = element.getDouble("lat"),
-                    lng = element.getDouble("lon") // Overpass uses "lon" not "lng"
+                    lat = element.getDouble("lat"), // Overpass uses lat for latitude
+                    lng = element.getDouble("lon") // Overpass uses "lon" not "lng" for longitude
                 )
                 graph.addNode(node)
             }
@@ -47,8 +75,11 @@ object GraphBuilder {
             if (element.getString("type") == "way") {
                 val tags = element.optJSONObject("tags")
                 val highwayType = tags?.optString("highway", "unclassified") ?: "unclassified"
-                val isOneWay = tags?.optString("oneway", "no") == "yes"
-                val weightMultiplier = highwayWeights[highwayType] ?: 2.5
+
+                // Skip excluded road types entirely
+                if (highwayType in excludedHighways) continue
+
+                val weightMultiplier = highwayWeights[highwayType] ?: 2.0
 
                 val nodeIds = element.getJSONArray("nodes")
 
@@ -63,13 +94,9 @@ object GraphBuilder {
                     val distance = Heuristic.haversine(fromNode, toNode)
                     val weight   = distance * weightMultiplier
 
-                    // Always add forward edge
+                    // Always both directions for walking
                     graph.addEdge(fromNode, toNode, weight)
-
-                    // Add reverse edge only if not one-way
-                    if (!isOneWay) {
-                        graph.addEdge(toNode, fromNode, weight)
-                    }
+                    graph.addEdge(toNode, fromNode, weight)
                 }
             }
         }
