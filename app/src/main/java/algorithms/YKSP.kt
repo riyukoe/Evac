@@ -8,7 +8,8 @@ class YKSP {
         graph: Graph,
         start: Node,
         end: Node,
-        k: Int
+        k: Int,
+        similarityThreshold: Double = 0.5
     ): List<List<Node>> {
 
         // List of confirmed K shortest paths
@@ -32,6 +33,9 @@ class YKSP {
                 // Collect edges to temporarily remove
                 val removedEdges = mutableListOf<Edge>()
 
+                // Remove root path nodes from graph to avoid loops
+                val removedNodeEdges = mutableListOf<Edge>()
+
                 // Remove edges that are part of previous paths with same root
                 kShortestPaths.forEach { path ->
                     if (path.size > i + 1 && path.subList(0, i + 1) == rootPath) {
@@ -44,8 +48,6 @@ class YKSP {
                     }
                 }
 
-                // Remove root path nodes from graph to avoid loops
-                val removedNodeEdges = mutableListOf<Edge>()
                 rootPath.dropLast(1).forEach { rootNode ->
                     graph.edges[rootNode.id]?.toList()?.forEach { edge ->
                         graph.removeEdge(edge)
@@ -77,7 +79,21 @@ class YKSP {
 
             // Pick the candidate with the lowest cost
             candidates.sortBy { it.first }
-            kShortestPaths.add(candidates.removeAt(0).second)
+
+            // Find next candidate that is sufficiently different from all confirmed paths
+            val diverseCandidate = candidates.firstOrNull { candidate ->
+                kShortestPaths.all { confirmed ->
+                    pathSimilarity(candidate.second, confirmed) < similarityThreshold
+                }
+            }
+
+            if (diverseCandidate != null) {
+                candidates.remove(diverseCandidate)
+                kShortestPaths.add(diverseCandidate.second)
+            } else {
+                // fallback — just take lowest cost if no diverse path found
+                kShortestPaths.add(candidates.removeAt(0).second)
+            }
         }
 
         return kShortestPaths
@@ -90,5 +106,14 @@ class YKSP {
             cost += Heuristic.haversine(path[i], path[i + 1])
         }
         return cost
+    }
+
+    // Calculate similarity between two routes
+    private fun pathSimilarity(path1: List<Node>, path2: List<Node>): Double {
+        val nodes1 = path1.map { it.id }.toSet()
+        val nodes2 = path2.map { it.id }.toSet()
+        val intersection = nodes1.intersect(nodes2).size
+        val union = nodes1.union(nodes2).size
+        return intersection.toDouble() / union.toDouble()
     }
 }

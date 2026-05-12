@@ -42,7 +42,12 @@ object GraphBuilder {
         "elevator",
         "bus_stop",
         "platform",
-        "rest_area"
+        "rest_area",
+        "service",
+        "busway",
+        "corridor",
+        "track",
+        "steps"
     )
 
     fun buildFromAssets(context: Context, fileName: String): Graph {

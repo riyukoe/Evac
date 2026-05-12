@@ -52,20 +52,20 @@ import algorithms.HazardReport
 import algorithms.YKSP
 import com.example.evac.Sb_VM
 import com.example.evac.EvacuationCenter
+import navigation.createUserMarker
 
 // Location access permission imports
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Warning
 import androidx.core.content.ContextCompat
-
 
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import com.google.android.gms.tasks.CancellationTokenSource
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +74,8 @@ fun MapScreen(vm: Sb_VM) {
 
     // STATES
     val context = LocalContext.current
+
+    var showNoRouteDialog by remember { mutableStateOf(false) }
 
     // PERMISSIONS
     // Track permission state
@@ -103,17 +105,37 @@ fun MapScreen(vm: Sb_VM) {
         LocationServices.getFusedLocationProviderClient(context)
     }
 
-    LaunchedEffect(hasLocationPermission) {
-        if (hasLocationPermission) {
-            fusedLocationClient.getCurrentLocation(
-                Priority.PRIORITY_HIGH_ACCURACY,
-                CancellationTokenSource().token
-            ).addOnSuccessListener { location ->
-                location?.let { userLocation = LatLng(it.latitude, it.longitude) }
+    // Automatically updates user location
+    DisposableEffect(hasLocationPermission) {
+        if (!hasLocationPermission) return@DisposableEffect onDispose {}
+
+        val locationRequest = com.google.android.gms.location.LocationRequest
+            .Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000L) // updates every 2 seconds
+            .setMinUpdateDistanceMeters(2f) // only updates if moved 2 meters
+            .build()
+
+        val locationCallback = object : com.google.android.gms.location.LocationCallback() {
+            override fun onLocationResult(result: com.google.android.gms.location.LocationResult) {
+                result.lastLocation?.let {
+                    userLocation = LatLng(it.latitude, it.longitude)
+                }
             }
+        }
+
+        // fusedLocationClient is Google's location service that combines GPS, Wi-Fi, and cell tower data for the most accurate location
+        fusedLocationClient.requestLocationUpdates(
+            locationRequest, // passes rules in val locationRequest
+            locationCallback, // passes function locationCallback
+            android.os.Looper.getMainLooper() // tells which thread to deliver location updates
+        )
+
+        onDispose {
+            fusedLocationClient.removeLocationUpdates(locationCallback) //  cleanup
         }
     }
 
+
+    // Public lat and long of user's location
     val userLat = userLocation?.latitude
     val userLng = userLocation?.longitude
 
@@ -167,7 +189,7 @@ fun MapScreen(vm: Sb_VM) {
     // Called in background thread to prevent UI freeze
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            graph = GraphBuilder.buildFromAssets(context, "quezon_city_map_05_11_26.json")
+            graph = GraphBuilder.buildFromAssets(context, "quezon_city_map_05_11_26_pt2.json")
         }
     }
 
@@ -206,8 +228,6 @@ fun MapScreen(vm: Sb_VM) {
             Heuristic.haversine(it, Node(0L, userLat, userLng))
         }
     }
-
-
 
     // Show loading screen while graph builds
     if (graph == null) {
@@ -263,8 +283,13 @@ fun MapScreen(vm: Sb_VM) {
         }
 
         if (startNode != null && endNode != null) {
-            YKSP().findKShortestPaths(currentGraph, startNode, endNode, k = 3)
+            val result = YKSP().findKShortestPaths(currentGraph, startNode, endNode, k = 3)
+            if (result.isEmpty()) {
+                showNoRouteDialog = true // show dialog if initial route fails
+            }
+            result
         } else {
+            showNoRouteDialog = true // show dialog if initial route fails
             emptyList()
         }
     }
@@ -465,7 +490,8 @@ fun MapScreen(vm: Sb_VM) {
                         state = MarkerState(position = it),
                         title = "You are here",
                         flat = true,
-                        rotation = userBearing
+                        rotation = userBearing,
+                        icon = createUserMarker()
                     )
                 }
 
@@ -630,6 +656,41 @@ fun MapScreen(vm: Sb_VM) {
                         Button(onClick = {
                             // Apply hazardous nodes and trigger reroute
                             avoidNodes = hazardModel.getHazardousNodes()
+
+                            // Recalculate route directly using A* avoiding hazardous nodes
+                            val currentGraph = graph
+
+                            if (userLat != null && userLng != null && currentGraph != null) {
+                                val startNode = listOf(50.0, 75.0, 100.0, 150.0, 200.0)
+                                    .firstNotNullOfOrNull { radius ->
+                                        currentGraph.nodes.values
+                                            .filter {
+                                                Heuristic.haversine(it, Node(0L, userLat, userLng)) < radius
+                                            }
+                                            .minByOrNull {
+                                                Heuristic.haversine(it, Node(0L, userLat, userLng))
+                                            }
+                                    }
+
+                                // Use selected center as destination if available, otherwise use default
+                                val destLat = selectedCenter?.lat ?: 14.637823153484838
+                                val destLng = selectedCenter?.lng ?: 121.03742050571512
+
+                                val endNode = currentGraph.nodes.values.minByOrNull {
+                                    Heuristic.haversine(it, Node(0L, destLat, destLng))
+                                }
+
+                                if (startNode != null && endNode != null) {
+                                    // Run A* with hazardous nodes excluded
+                                    val newRoute = AStar().findPath(currentGraph, startNode, endNode, avoidNodes)
+                                    if (newRoute.isNotEmpty()) {
+                                        selectedRoute = newRoute // updates the drawn route
+                                    } else {
+                                        showNoRouteDialog = true // show dialog if reroute fails
+                                    }
+                                }
+                            }
+
                             hazardModel.reset()
                             totalPenalty = 0.0
                             showRerouteDialog = false
@@ -642,6 +703,53 @@ fun MapScreen(vm: Sb_VM) {
                             showRerouteDialog = false
                         }) {
                             Text("Stay on Route")
+                        }
+                    }
+                )
+            }
+
+            if (showNoRouteDialog) {
+                AlertDialog(
+                    onDismissRequest = { showNoRouteDialog = false },
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                            Text("No Route Available")
+                        }
+                    },
+                    text = {
+                        Text(
+                            "A route to your destination could not be found. " +
+                                    "This may be due to:\n\n" +
+                                    "• Destination is unreachable\n" +
+                                    "• Outside the coverage area\n\n")
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                // Reset everything and let user try again
+                                selectedRoute = emptyList()
+                                selectedCenter = null
+                                avoidNodes = emptySet()
+                                hazardModel.reset()
+                                totalPenalty = 0.0
+                                sheetContent = "centers"
+                                showNoRouteDialog = false
+                            }
+                        ) {
+                            Text("Try Again")
+                        }
+                    },
+                    dismissButton = {
+                        OutlinedButton(onClick = { showNoRouteDialog = false }) {
+                            Text("Dismiss")
                         }
                     }
                 )
