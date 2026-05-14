@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.CheckCircle
 import com.google.maps.android.compose.MapProperties
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -67,6 +68,21 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 
+// finds the index position of the node closest to the user in the route list
+fun <T> List<T>.indexOfMinBy(selector: (T) -> Double): Int {
+    if (isEmpty()) return -1
+    var minIndex = 0
+    var minValue = selector(this[0])
+    for (i in 1 until size) {
+        val value = selector(this[i])
+        if (value < minValue) { // calculates distance for each node
+            minValue = value
+            //  if closer node found, minIndex updated
+            minIndex = i
+        }
+    }
+    return minIndex
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,8 +90,16 @@ fun MapScreen(vm: Sb_VM) {
 
     // STATES
     val context = LocalContext.current
-
+    // Bool for when dialog box appears for no route available to the user
     var showNoRouteDialog by remember { mutableStateOf(false) }
+    // Centers the user camera once
+    var hasCenteredOnUser by remember { mutableStateOf(false) }
+    // Route to be drawn
+    var remainingRoute by remember { mutableStateOf<List<Node>>(emptyList()) }
+    // Bool for when dialog box appears for user arriving at destination
+    var showArrivedDialog by remember { mutableStateOf(false) }
+    // Bool for when user has arrived at destination
+    var hasArrived by remember { mutableStateOf(false) }
 
     // PERMISSIONS
     // Track permission state
@@ -237,6 +261,30 @@ fun MapScreen(vm: Sb_VM) {
         return
     }
 
+    // Route Trimming
+    LaunchedEffect(selectedRoute) {
+        remainingRoute = selectedRoute
+    }
+
+    LaunchedEffect(userLocation, selectedRoute) {
+        val userLat = userLocation?.latitude ?: return@LaunchedEffect
+        val userLng = userLocation?.longitude ?: return@LaunchedEffect
+
+        if (selectedRoute.isEmpty()) return@LaunchedEffect
+
+        // Find index of nearest node to user on the route
+        val nearestIndex = selectedRoute.indexOfMinBy {
+            Heuristic.haversine(it, Node(0L, userLat, userLng))
+        }
+
+        // Only keep nodes from nearest point onwards
+        remainingRoute = if (nearestIndex >= 0) {
+            selectedRoute.subList(nearestIndex, selectedRoute.size)
+        } else {
+            selectedRoute
+        }
+    }
+
     //  ROUTE
     // Creates route based on user location, destination, and graph
     val route = remember(graph, userLocation, avoidNodes) {
@@ -303,16 +351,40 @@ fun MapScreen(vm: Sb_VM) {
 
     // Move camera to user location when it's available
     LaunchedEffect(userLocation) {
-        userLocation?.let {
-            cameraPositionState.animate(
-                CameraUpdateFactory.newLatLngZoom(it, 15f)
-            )
+        // Makes sure center camera only once
+        if(!hasCenteredOnUser) {
+            userLocation?.let {
+                cameraPositionState.animate(
+                    CameraUpdateFactory.newLatLngZoom(it, 15f)
+                )
+                hasCenteredOnUser = true
+            }
         }
     }
 
     LaunchedEffect(Unit) {
         if (!hasLocationPermission) {
             permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    // ── ARRIVAL DETECTION ─────────────────────────
+    LaunchedEffect(userLocation, selectedRoute) {
+        val userLat = userLocation?.latitude ?: return@LaunchedEffect
+        val userLng = userLocation?.longitude ?: return@LaunchedEffect
+
+        if (selectedRoute.isEmpty() || hasArrived) return@LaunchedEffect
+
+        val destination = selectedRoute.last()
+        val distanceToDestination = Heuristic.haversine(
+            destination,
+            Node(0L, userLat, userLng)
+        )
+
+        // Trigger arrival if within 20 meters of destination
+        if (distanceToDestination < 20.0) {
+            hasArrived = true
+            showArrivedDialog = true
         }
     }
 
@@ -754,6 +826,50 @@ fun MapScreen(vm: Sb_VM) {
                     }
                 )
             }
+
+            if (showArrivedDialog) {
+                AlertDialog(
+                    onDismissRequest = { },
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text("You Have Arrived!")
+                        }
+                    },
+                    text = {
+                        Text(
+                            "You have reached ${selectedCenter?.name ?: "your destination"}. " +
+                                    "Please follow instructions from evacuation personnel."
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                // Reset everything after arrival
+                                showArrivedDialog = false
+                                hasArrived = false
+                                selectedRoute = emptyList()
+                                remainingRoute = emptyList()
+                                selectedCenter = null
+                                avoidNodes = emptySet()
+                                hazardModel.reset()
+                                totalPenalty = 0.0
+                                sheetContent = "centers"
+                            }
+                        ) {
+                            Text("Done")
+                        }
+                    }
+                )
+            }
+
         }
     }
 }
