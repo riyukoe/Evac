@@ -3,12 +3,17 @@ package algorithms
 data class HazardReport(
     val hazardLabel: String,
     val weightMultiplier: Double,
-    val nodeId: Long // where on the route the hazard was reported
+    val nodeId: Long, // where on the route the hazard was reported
+    val lat: Double,
+    val lng: Double
 )
 
 class HazardDecisionModel(
-    private val thresholdP: Double = 15.0 // reroute trigger threshold
+    private val thresholdP: Double = 15.0, // reroute trigger threshold
+    private val avoidanceRadius: Double = 75.0 // meters radius to avoid
 ) {
+
+
     private val _reports = mutableListOf<HazardReport>()
     private var _totalPenalty = 0.0
 
@@ -35,8 +40,21 @@ class HazardDecisionModel(
     }
 
     // Get all reported node IDs to avoid in new route
-    fun getHazardousNodes(): Set<Long> {
-        return _reports.map { it.nodeId }.toSet()
+    fun getHazardousNodes(graph : Graph): Set<Long> {
+        val hazardousNodes = mutableSetOf<Long>()
+
+        // filter the nodes within the avoidance radius
+        _reports.forEach { report ->
+            graph.nodes.values
+                .filter { node ->
+                    Heuristic.haversine(
+                        node,
+                        Node(0L, report.lat, report.lng)
+                    ) < avoidanceRadius // avoid all nodes within 75 meters
+                }
+                .forEach { hazardousNodes.add(it.id) }
+        }
+        return hazardousNodes
     }
 
     // Penalty progress as percentage (for UI display)

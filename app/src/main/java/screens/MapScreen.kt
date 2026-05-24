@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 
 // Imports from different files
@@ -122,6 +123,12 @@ fun MapScreen(vm: Sb_VM) {
         }
     }
 
+    LifecycleResumeEffect(Unit) {
+        hasCenteredOnUser = false // resets every time user comes back to MapScreen
+
+        onPauseOrDispose { }
+    }
+
     // USER LOCATION
     //Remembers user's location
     var userLocation by remember { mutableStateOf<LatLng?>(null) }
@@ -158,7 +165,6 @@ fun MapScreen(vm: Sb_VM) {
         }
     }
 
-
     // Public lat and long of user's location
     val userLat = userLocation?.latitude
     val userLng = userLocation?.longitude
@@ -189,19 +195,25 @@ fun MapScreen(vm: Sb_VM) {
     // To remember camera position / default map view
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(
-            LatLng(14.6090, 120.9900), 13f) }
+            LatLng(14.6090, 120.9900), 18f) }
 
     // Move camera once user location is found
     LaunchedEffect(userLocation) {
         userLocation?.let { location ->
-            repeat(5) { attempt ->
-                try {
-                    cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(location, 15f))
-                    vm.loadNearestCenters(location.latitude, location.longitude)
-                    return@repeat
-                } catch (e: Exception) {
-                    Log.e("MapScreen", "Error moving camera to user location", e)
-                    delay(500)
+            if (!hasCenteredOnUser) {
+                repeat(5) { attempt ->
+                    try {
+                        cameraPositionState.animate(
+                            CameraUpdateFactory.newLatLngZoom(location,15f)
+                        )
+                        // Call loadNearestCenters when user location is available
+                        vm.loadNearestCenters(location.latitude, location.longitude) //  passes user coords to ViewModel
+                        hasCenteredOnUser = true
+                        return@repeat
+                    } catch (e: Exception) {
+                        Log.e("MapScreen", "Error moving camera to user location", e)
+                        delay(500)
+                    }
                 }
             }
         }
@@ -339,32 +351,6 @@ fun MapScreen(vm: Sb_VM) {
         } else {
             showNoRouteDialog = true // show dialog if initial route fails
             emptyList()
-        }
-    }
-
-    // Call loadNearestCenters when user location is available
-    LaunchedEffect(userLocation) {
-        if (userLat != null && userLng != null) {
-            vm.loadNearestCenters(userLat, userLng) //  passes user coords to ViewModel
-        }
-    }
-
-    // Move camera to user location when it's available
-    LaunchedEffect(userLocation) {
-        // Makes sure center camera only once
-        if(!hasCenteredOnUser) {
-            userLocation?.let {
-                cameraPositionState.animate(
-                    CameraUpdateFactory.newLatLngZoom(it, 15f)
-                )
-                hasCenteredOnUser = true
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (!hasLocationPermission) {
-            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     }
 
@@ -580,7 +566,7 @@ fun MapScreen(vm: Sb_VM) {
                 }
 
                 // Draw all 3 routes faintly when no route selected
-                if (selectedRoute.isEmpty()) {
+                if (selectedRoute.isEmpty() && remainingRoute.isEmpty()) {
                     kRoutes.forEachIndexed { index, route ->
                         val colors = listOf(
                             androidx.compose.ui.graphics.Color.Red,
@@ -598,9 +584,9 @@ fun MapScreen(vm: Sb_VM) {
                 }
 
                 // Draw selected route boldly
-                if (selectedRoute.isNotEmpty()) {
+                if (remainingRoute.isNotEmpty()) {
                     Polyline(
-                        points = selectedRoute.map { LatLng(it.lat, it.lng) },
+                        points = remainingRoute.map { LatLng(it.lat, it.lng) },
                         color = androidx.compose.ui.graphics.Color.DarkGray,
                         width = 20f
                     )
@@ -701,7 +687,9 @@ fun MapScreen(vm: Sb_VM) {
                         val report = HazardReport(
                             hazardLabel = hazard.label,
                             weightMultiplier = hazard.weightMultiplier,
-                            nodeId = nearestRouteNode?.id ?: 0L
+                            nodeId = nearestRouteNode?.id ?: 0L,
+                            lat = nearestRouteNode?.lat ?: userLat ?: 0.0,
+                            lng = nearestRouteNode?.lng ?: userLng ?: 0.0
                         )
 
                         val needsReroute = hazardModel.addHazard(report)
@@ -727,7 +715,7 @@ fun MapScreen(vm: Sb_VM) {
                     confirmButton = {
                         Button(onClick = {
                             // Apply hazardous nodes and trigger reroute
-                            avoidNodes = hazardModel.getHazardousNodes()
+                            avoidNodes = hazardModel.getHazardousNodes(graph!!)
 
                             // Recalculate route directly using A* avoiding hazardous nodes
                             val currentGraph = graph

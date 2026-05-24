@@ -23,9 +23,9 @@ data class HazardCategory(
 )
 
 val hazardCategories = listOf(
-    HazardCategory("Flood\n(Ankle)",    Icons.Default.Water,          1.5),
-    HazardCategory("Flood\n(Knee)",     Icons.Default.Water,          7.0),
-    HazardCategory("Flood\n(Waist)",    Icons.Default.Water,          15.0),
+    HazardCategory("Flood\n(Above the Ankle)",    Icons.Default.Water,          2.0),
+    HazardCategory("Flood\n(Above the Knee)",     Icons.Default.Water,          7.0),
+    HazardCategory("Flood\n(Above the Waist)",    Icons.Default.Water,          15.0),
     HazardCategory("Road\nBlocked",     Icons.Default.Block,          999.0),
     HazardCategory("Fire\nNearby",      Icons.Default.LocalFireDepartment, 8.0),
     HazardCategory("Heavy\nCrowd",      Icons.Default.Groups,         3.0),

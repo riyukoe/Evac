@@ -202,7 +202,7 @@ fun AccountScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             Text(
-                text = "v 0.0.3",
+                text = "v 1.0.4",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
