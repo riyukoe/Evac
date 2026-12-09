@@ -63,7 +63,7 @@ import screens.AccountScreen
 
 
 object SupabaseClientProvider {
-    val supabase = createSupabaseClient(
+    val supabase = createSupabaseClient( // Hold credentials for supabase database
         supabaseUrl = "https://jojugrrumxyiocuusgem.supabase.co",
         supabaseKey = "sb_publishable_mCggILGr_yw9-Le2CrR_9w_VDgR14YH"
     ) {
